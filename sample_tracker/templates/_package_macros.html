@@ -1,0 +1,37 @@
+{% macro status_badge(pkg) -%}
+{% set st = PACKAGE_STATUSES.get(pkg.status, (pkg.status, 'st-pending')) %}
+<span class="badge pkg-status {{ st[1] }}">{{ st[0] }}</span>
+{%- endmacro %}
+
+{% macro delivery_date(pkg) -%}
+{% if pkg.status == 'delivered' %}<span class="qty-in">Delivered {{ (pkg.delivered_at or '')[:10] }}</span>
+{% elif pkg.eta %}Expected {{ pkg.eta[:10] }}
+{% else %}<span class="muted">Not known yet</span>{% endif %}
+{%- endmacro %}
+
+{% macro package_rows(rows, direction=None) -%}
+<table class="pkg-table">
+  <thead><tr>
+    <th>Tracking #</th>
+    <th>{{ 'From' if direction == 'inbound' else 'To' if direction == 'outbound' else 'From / to' }}</th>
+    <th>Contents</th><th>Status</th><th>Delivery date</th>
+  </tr></thead>
+  <tbody>
+  {% for p in rows %}
+    <tr>
+      <td class="nowrap"><a class="mono" href="{{ url_for('packages.detail', package_id=p.id) }}">{{ p.tracking_number }}</a>
+        <div class="muted small">{{ carrier_label(p.carrier) }}</div></td>
+      <td>{% if not direction %}<span class="muted">{{ 'from' if p.direction == 'inbound' else 'to' }}</span> {% endif %}{{ p.counterparty }}</td>
+      <td>{{ p.contents }}</td>
+      <td>{{ status_badge(p) }}
+        {% if p.tracking_error %}<div class="small text-danger">{{ p.tracking_error }}</div>
+        {% elif p.status_detail %}<div class="small">{{ p.status_detail }}{% if p.last_location %} · {{ p.last_location }}{% endif %}</div>
+          <div class="muted small">{{ p.last_event_at }}</div>{% endif %}</td>
+      <td class="nowrap">{{ delivery_date(p) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">No packages here.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{%- endmacro %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import type_badge, signed_qty, party_link %}
+{% from "_package_macros.html" import package_rows %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
@@ -9,6 +10,12 @@
   <div class="stat"><div class="stat-label">Sent / redirected / used</div><div class="stat-value qty-out">{{ stats.total_out }}</div><div class="muted">{{ stats.month_out }} this month</div></div>
   <div class="stat"><div class="stat-label">Vendors &amp; customers</div><div class="stat-value">{{ stats.parties }}</div><div class="muted"><a href="{{ url_for('main.party_new') }}">add one</a></div></div>
 </div>
+
+<section class="card scroll" data-live-refresh="{{ url_for('packages.status_json') }}">
+  <div class="card-head"><h2>Packages on the way</h2><a href="{{ url_for('packages.index') }}">All packages →</a></div>
+  {% if packages %}{{ package_rows(packages) }}
+  {% else %}<p class="muted">No packages being tracked. <a href="{{ url_for('packages.new') }}">Track one</a>.</p>{% endif %}
+</section>
 
 <div class="grid-2">
   <section class="card">

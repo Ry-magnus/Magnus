@@ -1,4 +1,5 @@
 import csv
+import hmac
 import io
 import json
 from datetime import date
@@ -7,6 +8,7 @@ from flask import (
     Blueprint,
     Response,
     abort,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -25,9 +27,17 @@ bp = Blueprint("main", __name__)
 
 @bp.before_app_request
 def require_operator():
-    if request.endpoint in ("main.operator", "static") or session.get("operator"):
+    if request.endpoint in ("main.operator", "main.healthz", "static"):
+        return None
+    if session.get("operator") and (session.get("authed") or not current_app.config.get("APP_PASSWORD")):
         return None
     return redirect(url_for("main.operator", next=request.full_path))
+
+
+@bp.route("/healthz")
+def healthz():
+    get_db().execute("SELECT 1")
+    return "ok"
 
 
 @bp.app_context_processor
@@ -132,12 +142,21 @@ def csv_response(filename, header, rows):
 def operator():
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()
+        password = current_app.config.get("APP_PASSWORD")
+        if password and not session.get("authed"):
+            if not hmac.compare_digest((request.form.get("password") or "").encode(), password.encode()):
+                flash("Wrong team password.", "error")
+                return render_template("operator.html", need_password=True), 401
+            session["authed"] = True
+            session.permanent = True
         if name:
             session["operator"] = name
             nxt = request.args.get("next") or ""
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("main.dashboard"))
         flash("Please enter your name.", "error")
-    return render_template("operator.html")
+    return render_template(
+        "operator.html", need_password=bool(current_app.config.get("APP_PASSWORD")) and not session.get("authed")
+    )
 
 
 # ---------------------------------------------------------------- dashboard
@@ -171,8 +190,13 @@ def dashboard():
         "SELECT p.id, p.name, SUM(m.quantity) AS qty FROM movements m JOIN parties p ON p.id = m.party_id"
         " WHERE m.voided = 0 AND m.movement_type IN ('SENT', 'REDIRECTED') GROUP BY p.id ORDER BY qty DESC LIMIT 5"
     ).fetchall()
+    packages = db.execute(
+        "SELECT * FROM packages WHERE archived = 0 AND (status != 'delivered' OR delivered_at >= date('now', '-2 days'))"
+        " ORDER BY CASE status WHEN 'out_for_delivery' THEN 0 WHEN 'exception' THEN 1 WHEN 'failed_attempt' THEN 1"
+        " ELSE 2 END, COALESCE(last_event_at, created_at) DESC LIMIT 8"
+    ).fetchall()
     return render_template(
-        "dashboard.html", stats=stats, recent=recent, top_sources=top_sources, top_destinations=top_destinations
+        "dashboard.html", packages=packages, stats=stats, recent=recent, top_sources=top_sources, top_destinations=top_destinations
     )
 
 

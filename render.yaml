@@ -1,0 +1,32 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint > pick this repository. You'll be asked for APP_PASSWORD and SHIP24_API_KEY.
+services:
+  - type: web
+    name: magnus-sample-tracker
+    runtime: python
+    plan: starter            # a persistent disk needs a paid instance
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    # One worker on purpose: the data is a single SQLite file and the package checker runs inside the worker.
+    startCommand: gunicorn --workers 1 --threads 8 --timeout 60 --bind 0.0.0.0:$PORT "sample_tracker:create_app()"
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SAMPLE_TRACKER_DB
+        value: /var/data/samples.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_PASSWORD        # shared team password, entered once per browser
+        sync: false
+      - key: SHIP24_API_KEY      # live package tracking; leave empty to start without it
+        sync: false
+      - key: BEHIND_PROXY
+        value: "1"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"

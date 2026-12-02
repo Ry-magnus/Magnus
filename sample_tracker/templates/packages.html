@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_package_macros.html" import package_rows %}
+{% block title %}Packages{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Packages</h1>
+  <a class="btn btn-primary" href="{{ url_for('packages.new', direction=direction) }}">+ Add package</a>
+</div>
+
+{% if not provider.live %}
+<div class="flash flash-error">Live tracking is off, so status and delivery dates won't update by themselves. Set <code>SHIP24_API_KEY</code> to turn it on (see README).</div>
+{% elif provider.name == 'demo' %}
+<div class="flash">Demo mode: tracking updates are <strong>simulated</strong>.</div>
+{% endif %}
+
+<nav class="tabs">
+  <a class="{{ 'active' if direction == 'inbound' }}" href="{{ url_for('packages.index', direction='inbound') }}">↓ Inbound <span class="count">{{ counts.inbound }}</span></a>
+  <a class="{{ 'active' if direction == 'outbound' }}" href="{{ url_for('packages.index', direction='outbound') }}">↑ Outbound <span class="count">{{ counts.outbound }}</span></a>
+  <a class="tabs-right" href="{{ url_for('packages.index', direction=direction, show=None if show_delivered else 'delivered') }}">{{ '← On the way' if show_delivered else 'Show delivered' }}</a>
+</nav>
+
+<section class="card scroll" data-live-refresh="{{ url_for('packages.status_json') }}">
+  {{ package_rows(rows, direction) }}
+</section>
+{% endblock %}

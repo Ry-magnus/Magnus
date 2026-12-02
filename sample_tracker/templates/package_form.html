@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% set inbound = form.get('direction', 'inbound') == 'inbound' %}
+{% block title %}{{ 'Edit package' if pkg else 'Add package' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Edit package' if pkg else 'Add package' }}</h1>
+<form method="post" class="card form" id="pkg-form">
+  <div class="segmented" role="radiogroup" aria-label="Direction">
+    <label><input type="radio" name="direction" value="inbound" {% if inbound %}checked{% endif %}> ↓ Inbound</label>
+    <label><input type="radio" name="direction" value="outbound" {% if not inbound %}checked{% endif %}> ↑ Outbound</label>
+  </div>
+  <label>Tracking number *
+    <input name="tracking_number" value="{{ form.get('tracking_number', '') }}" required autofocus autocomplete="off" class="mono">
+  </label>
+  <label><span class="when-in">From *</span><span class="when-out">To *</span>
+    <input name="counterparty" list="party-list" value="{{ form.get('counterparty', '') }}" required placeholder="Vendor or customer">
+    <datalist id="party-list">{% for p in parties %}<option value="{{ p.name }}">{% endfor %}</datalist>
+  </label>
+  <label>Contents *
+    <textarea name="contents" rows="2" required placeholder="e.g. 3× blue cotton swatches">{{ form.get('contents', '') }}</textarea>
+  </label>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+</form>
+<script>
+  const form = document.getElementById('pkg-form');
+  const sync = () => form.classList.toggle('outbound', form.direction.value === 'outbound');
+  form.addEventListener('change', sync); sync();
+</script>
+{% endblock %}

@@ -67,6 +67,41 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity, entity_id);
+
+-- Packages on their way to us (inbound) or from us (outbound), tracked by carrier tracking number.
+CREATE TABLE IF NOT EXISTS packages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    direction       TEXT NOT NULL,             -- inbound | outbound
+    tracking_number TEXT NOT NULL,
+    carrier         TEXT,                      -- ups | fedex | usps | dhl | amazon | postal | other code
+    counterparty    TEXT,                      -- who it is from (inbound) or going to (outbound)
+    party_id        INTEGER REFERENCES parties(id),
+    contents        TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    status_detail   TEXT,                      -- latest carrier event text
+    last_location   TEXT,
+    eta             TEXT,
+    delivered_at    TEXT,
+    last_event_at   TEXT,
+    last_checked_at TEXT,
+    tracking_error  TEXT,
+    archived        INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    created_by      TEXT,
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_packages_tracking ON packages(tracking_number);
+
+CREATE TABLE IF NOT EXISTS package_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    package_id  INTEGER NOT NULL REFERENCES packages(id),
+    occurred_at TEXT,
+    status      TEXT,
+    description TEXT,
+    location    TEXT,
+    UNIQUE (package_id, occurred_at, description)
+);
 """
 
 

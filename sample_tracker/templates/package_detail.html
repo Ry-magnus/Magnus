@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_package_macros.html" import status_badge, delivery_date %}
+{% block title %}{{ pkg.tracking_number }}{% endblock %}
+{% block content %}
+<div class="page-head" data-live-refresh="{{ url_for('packages.status_json') }}">
+  <div>
+    <p class="muted"><a href="{{ url_for('packages.index', direction=pkg.direction) }}">← {{ DIRECTIONS[pkg.direction] }}</a></p>
+    <h1 class="mono">{{ pkg.tracking_number }}</h1>
+  </div>
+  <div>
+    {% if provider.live %}<form method="post" action="{{ url_for('packages.refresh', package_id=pkg.id) }}"><button class="btn" type="submit">↻ Check now</button></form>{% endif %}
+    <a class="btn" href="{{ url_for('packages.edit', package_id=pkg.id) }}">Edit</a>
+    {% if not pkg.archived %}<form method="post" action="{{ url_for('packages.remove', package_id=pkg.id) }}" onsubmit="return confirm('Remove this package from the list?')"><button class="btn" type="submit">Remove</button></form>{% endif %}
+  </div>
+</div>
+
+<section class="card">
+  <dl class="kvlist">
+    <dt>{{ 'From' if pkg.direction == 'inbound' else 'To' }}</dt><dd>{{ pkg.counterparty }}</dd>
+    <dt>Contents</dt><dd class="prewrap">{{ pkg.contents }}</dd>
+    <dt>Status</dt><dd>{{ status_badge(pkg) }}{% if pkg.last_event_at %} <span class="muted">updated {{ pkg.last_event_at }}</span>{% endif %}
+      {% if pkg.tracking_error %}<div class="text-danger small">{{ pkg.tracking_error }}</div>{% endif %}</dd>
+    <dt>Delivery date</dt><dd>{{ delivery_date(pkg) }}</dd>
+    <dt>Carrier</dt><dd>{{ carrier_label(pkg.carrier) }} · <a href="{{ carrier_url(pkg.carrier, pkg.tracking_number) }}" target="_blank" rel="noopener">track on carrier site ↗</a></dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Tracking updates</h2>
+  {% if events %}
+  <ol class="timeline">
+    {% for e in events %}
+    <li class="{{ PACKAGE_STATUSES.get(e.status, ('', 'st-pending'))[1] }}{% if loop.first %} latest{% endif %}">
+      <div class="tl-when">{{ e.occurred_at or '' }}</div>
+      <div><strong>{{ e.description }}</strong>{% if e.location %}<div class="muted">{{ e.location }}</div>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">{% if provider.live %}No updates from the carrier yet. This page updates on its own.{% else %}Live tracking is off. Use the carrier link above.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}
