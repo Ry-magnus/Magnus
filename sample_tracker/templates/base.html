@@ -11,6 +11,7 @@
   <a class="brand" href="{{ url_for('main.dashboard') }}">Sample Tracker</a>
   <nav>
     <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('packages.index') }}">Packages</a>
     <a href="{{ url_for('main.samples') }}">Samples</a>
     <a href="{{ url_for('main.movements') }}">Movements</a>
     <a href="{{ url_for('main.parties') }}">Vendors &amp; Customers</a>
@@ -18,6 +19,7 @@
     <a href="{{ url_for('main.audit_log') }}">Audit trail</a>
   </nav>
   <div class="actions">
+    <a class="btn" href="{{ url_for('packages.new') }}">+ Track package</a>
     <a class="btn btn-primary" href="{{ url_for('main.receive') }}">+ Receive</a>
     <a class="btn" href="{{ url_for('main.movement_new', movement_type='SENT') }}">Send out</a>
     {% if operator %}<a class="operator" href="{{ url_for('main.operator') }}" title="Change user">{{ operator }}</a>{% endif %}
@@ -29,5 +31,24 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<script>
+  // Pages with [data-live-refresh] reload themselves when tracking data changes (unless you're typing).
+  (() => {
+    const el = document.querySelector('[data-live-refresh]');
+    if (!el) return;
+    const url = el.dataset.liveRefresh;
+    let version = null;
+    const busy = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.value;
+    const check = async () => {
+      try {
+        const v = (await (await fetch(url, {cache: 'no-store'})).json()).version;
+        if (version !== null && v !== version && !busy() && !document.hidden) { location.reload(); return; }
+        version = v;
+      } catch (e) { /* offline; try again later */ }
+    };
+    check(); setInterval(check, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  })();
+</script>
 </body>
 </html>

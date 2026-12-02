@@ -1,7 +1,7 @@
 """Fill a database with demo data so you can try the app.
 
     SAMPLE_TRACKER_DB=demo.db python scripts/seed_demo.py
-    SAMPLE_TRACKER_DB=demo.db python run.py
+    SAMPLE_TRACKER_DB=demo.db TRACKING_PROVIDER=demo python run.py
 """
 import os
 import sys
@@ -37,5 +37,20 @@ with app.app_context():
     mv(sample_id=pcb, movement_type="RETURNED", quantity=2, party_id=initech, movement_date="2026-09-05", notes="Two returned after eval")
     mv(sample_id=box, movement_type="RECEIVED", quantity=50, party_id=acme, movement_date="2026-09-15", reference="PO-1240")
     mv(sample_id=box, movement_type="SENT", quantity=10, party_id=globex, movement_date="2026-09-22")
+
+    # Packages (live status needs TRACKING_PROVIDER=demo or a SHIP24_API_KEY).
+    db = get_db()
+    for direction, tn, carrier, who, party, contents, ref in [
+        ("inbound", "1Z999AA10123456784", "ups", "Acme Textiles", acme, "Autumn swatch book + 6 loose swatches", "PO-1311"),
+        ("inbound", "771234567890", "fedex", "Zenith Components", zen, "2x controller PCB rev D", "RFQ-81"),
+        ("inbound", "JD014600006281EXC", "dhl", "Northwind Plastics", None, "Unknown - resin pellet samples?", None),
+        ("outbound", "9400111899223344556677", "usps", "Globex Retail", globex, "Approved fabric set for sign-off", "SO-552"),
+        ("outbound", "1234567890", "dhl", "Initech", initech, "Returned PCB eval units (2)", None),
+    ]:
+        db.execute(
+            "INSERT INTO packages (direction, tracking_number, carrier, counterparty, party_id, contents, reference,"
+            " created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (direction, tn, carrier, who, party, contents, ref, u),
+        )
     get_db().commit()
     print("Demo data loaded.")

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set inbound = form.get('direction', 'inbound') == 'inbound' %}
+{% block title %}{{ 'Track a package' if is_new else 'Edit package' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Track a package' if is_new else 'Edit package #' ~ pkg.id }}</h1>
+<form method="post" class="card form" id="pkg-form">
+  <div class="segmented" role="radiogroup" aria-label="Direction">
+    <label><input type="radio" name="direction" value="inbound" {% if inbound %}checked{% endif %}> ↓ Inbound <span class="muted">(coming to us)</span></label>
+    <label><input type="radio" name="direction" value="outbound" {% if not inbound %}checked{% endif %}> ↑ Outbound <span class="muted">(we are sending)</span></label>
+  </div>
+  <div class="row">
+    <label>Tracking number *
+      <input name="tracking_number" id="tracking_number" value="{{ form.get('tracking_number', '') }}" required autofocus autocomplete="off" class="mono">
+      <small class="muted" id="carrier-hint">The carrier is detected automatically.</small>
+    </label>
+    <label>Carrier
+      <select name="carrier">
+        <option value="auto">Detect automatically</option>
+        {% for code, (label, _) in CARRIERS.items() %}<option value="{{ code }}" {% if form.get('carrier') == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <label><span class="when-in">Coming from *</span><span class="when-out">Going to *</span>
+      <input name="counterparty" list="party-list" value="{{ form.get('counterparty', '') }}" required placeholder="Vendor or customer name">
+      <datalist id="party-list">{% for p in parties %}<option value="{{ p.name }}">{{ p.party_type }}</option>{% endfor %}</datalist>
+      <small class="muted">Pick a saved vendor/customer or type any name.</small>
+    </label>
+    <label>Reference (PO / order / request #) <input name="reference" value="{{ form.get('reference', '') }}"></label>
+  </div>
+  <label>Contents *
+    <textarea name="contents" rows="2" required placeholder="e.g. 3× blue cotton swatches, 1× controller PCB rev C (write 'unknown' if not sure)">{{ form.get('contents', '') }}</textarea>
+  </label>
+  <label>Notes <textarea name="notes" rows="2">{{ form.get('notes', '') }}</textarea></label>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">{{ 'Start tracking' if is_new else 'Save' }}</button>
+    {% if is_new %}&nbsp;<button class="btn" type="submit" name="add_another" value="1">Save &amp; add another</button>{% endif %}
+  </div>
+</form>
+<script>
+  const form = document.getElementById('pkg-form');
+  const syncDir = () => form.classList.toggle('outbound', form.direction.value === 'outbound');
+  form.addEventListener('change', syncDir); syncDir();
+  // Mirror of tracking.detect_carrier, for instant feedback while typing.
+  const patterns = [['UPS', /^1Z[0-9A-Z]{16}$/], ['Amazon', /^TBA\d{12}$/], ['USPS', /^(9[1-5]\d{20}|[A-Z]{2}\d{9}US)$/],
+    ['FedEx', /^(96\d{20}|\d{12}|\d{15}|\d{34})$/], ['DHL', /^(\d{10}|JD\d{18}|GM\d{16,18}|JJD\d{10,})$/],
+    ['Postal service', /^[A-Z]{2}\d{9}[A-Z]{2}$/]];
+  const tn = document.getElementById('tracking_number'), hint = document.getElementById('carrier-hint');
+  const detect = () => {
+    const v = tn.value.replace(/[\s-]/g, '').toUpperCase();
+    const hit = v && patterns.find(([, re]) => re.test(v));
+    hint.textContent = !v ? 'The carrier is detected automatically.' : hit ? `Looks like ${hit[0]}.` : 'Carrier not recognised from the format — the tracking service will try to work it out.';
+  };
+  tn.addEventListener('input', detect); detect();
+</script>
+{% endblock %}

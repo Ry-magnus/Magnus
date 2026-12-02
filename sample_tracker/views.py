@@ -17,6 +17,7 @@ from flask import (
 
 from . import services as svc
 from .db import get_db
+from .packages import link_movement
 
 bp = Blueprint("main", __name__)
 
@@ -171,8 +172,13 @@ def dashboard():
         "SELECT p.id, p.name, SUM(m.quantity) AS qty FROM movements m JOIN parties p ON p.id = m.party_id"
         " WHERE m.voided = 0 AND m.movement_type IN ('SENT', 'REDIRECTED') GROUP BY p.id ORDER BY qty DESC LIMIT 5"
     ).fetchall()
+    packages = db.execute(
+        "SELECT * FROM packages WHERE archived = 0 AND (status != 'delivered' OR delivered_at >= date('now', '-2 days'))"
+        " ORDER BY CASE status WHEN 'out_for_delivery' THEN 0 WHEN 'exception' THEN 1 WHEN 'failed_attempt' THEN 1"
+        " ELSE 2 END, COALESCE(last_event_at, created_at) DESC LIMIT 8"
+    ).fetchall()
     return render_template(
-        "dashboard.html", stats=stats, recent=recent, top_sources=top_sources, top_destinations=top_destinations
+        "dashboard.html", packages=packages, stats=stats, recent=recent, top_sources=top_sources, top_destinations=top_destinations
     )
 
 
@@ -180,7 +186,7 @@ def dashboard():
 
 @bp.route("/receive", methods=["GET", "POST"])
 def receive():
-    form = request.form if request.method == "POST" else {"sample_id": request.args.get("sample_id", "")}
+    form = request.form if request.method == "POST" else request.args
     if request.method == "POST":
         db = get_db()
         try:
@@ -207,6 +213,8 @@ def receive():
                     },
                     user(),
                 )
+            if request.form.get("package_id"):
+                link_movement(request.form["package_id"], receipt_id)
             db.commit()
             flash("Receipt recorded.", "success")
             return redirect(url_for("main.sample_detail", sample_id=data["sample_id"]))
@@ -261,7 +269,9 @@ def movement_new():
     if request.method == "POST":
         db = get_db()
         try:
-            svc.record_movement(request.form, user())
+            movement_id = svc.record_movement(request.form, user())
+            if request.form.get("package_id"):
+                link_movement(request.form["package_id"], movement_id)
             db.commit()
             flash("Movement recorded.", "success")
             return redirect(url_for("main.sample_detail", sample_id=request.form["sample_id"]))

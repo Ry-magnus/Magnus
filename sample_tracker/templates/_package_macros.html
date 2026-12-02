@@ -1,0 +1,35 @@
+{% macro status_badge(pkg) -%}
+{% set st = PACKAGE_STATUSES.get(pkg.status, (pkg.status, 'st-pending')) %}
+<span class="badge pkg-status {{ st[1] }}">{{ st[0] }}</span>{% if pkg.tracking_error %} <span class="badge st-problem" title="{{ pkg.tracking_error }}">tracking error</span>{% endif %}
+{%- endmacro %}
+
+{% macro direction_badge(d) -%}
+<span class="badge {{ 'badge-in' if d == 'inbound' else 'badge-out' }}">{{ '↓ Inbound' if d == 'inbound' else '↑ Outbound' }}</span>
+{%- endmacro %}
+
+{% macro tracking_link(pkg) -%}
+<a class="mono" href="{{ url_for('packages.detail', package_id=pkg.id) }}">{{ pkg.tracking_number }}</a>
+<a class="muted small" href="{{ carrier_url(pkg.carrier, pkg.tracking_number) }}" target="_blank" rel="noopener" title="Open on carrier site">{{ carrier_label(pkg.carrier) }} ↗</a>
+{%- endmacro %}
+
+{% macro package_rows(rows, show_direction=True) -%}
+<table>
+  <thead><tr>{% if show_direction %}<th>Direction</th>{% endif %}<th>Status</th><th>Tracking #</th><th>From / to</th><th>Contents</th><th>Latest update</th><th>ETA / delivered</th></tr></thead>
+  <tbody>
+  {% for p in rows %}
+    <tr{% if p.archived %} class="voided"{% endif %}>
+      {% if show_direction %}<td>{{ direction_badge(p.direction) }}</td>{% endif %}
+      <td>{{ status_badge(p) }}</td>
+      <td class="nowrap">{{ tracking_link(p) }}</td>
+      <td><span class="muted">{{ 'from' if p.direction == 'inbound' else 'to' }}</span>
+        {% if p.party_id %}<a href="{{ url_for('main.party_detail', party_id=p.party_id) }}">{{ p.counterparty }}</a>{% else %}{{ p.counterparty }}{% endif %}</td>
+      <td>{{ p.contents }}{% if p.reference %} <span class="muted small">· {{ p.reference }}</span>{% endif %}</td>
+      <td>{% if p.status_detail %}{{ p.status_detail }}{% if p.last_location %} <span class="muted">· {{ p.last_location }}</span>{% endif %}<div class="muted small">{{ p.last_event_at or '' }}</div>{% else %}<span class="muted">No carrier scans yet</span>{% endif %}</td>
+      <td class="nowrap">{% if p.status == 'delivered' %}<span class="qty-in">✓ {{ p.delivered_at or '' }}</span>{% else %}{{ p.eta or '—' }}{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">No packages here.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{%- endmacro %}

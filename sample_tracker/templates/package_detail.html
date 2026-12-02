@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_package_macros.html" import status_badge, direction_badge %}
+{% block title %}{{ pkg.tracking_number }}{% endblock %}
+{% block content %}
+<div class="page-head" data-live-refresh="{{ url_for('packages.status_json') }}">
+  <div>
+    <h1><span class="mono">{{ pkg.tracking_number }}</span></h1>
+    <p>{{ direction_badge(pkg.direction) }} {{ status_badge(pkg) }}{% if pkg.archived %} <span class="badge badge-void">archived</span>{% endif %}
+      <span class="muted">· {{ carrier_label(pkg.carrier) }}</span>
+      · <a href="{{ carrier_url(pkg.carrier, pkg.tracking_number) }}" target="_blank" rel="noopener">open on carrier site ↗</a></p>
+  </div>
+  <div>
+    {% if provider.live %}<form method="post" action="{{ url_for('packages.refresh', package_id=pkg.id) }}"><button class="btn" type="submit">↻ Check now</button></form>{% endif %}
+    <a class="btn" href="{{ url_for('packages.edit', package_id=pkg.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('packages.archive', package_id=pkg.id) }}"><button class="btn" type="submit">{{ 'Restore' if pkg.archived else 'Archive' }}</button></form>
+  </div>
+</div>
+
+{% if pkg.tracking_error %}<div class="flash flash-error">Last tracking check failed: {{ pkg.tracking_error }}</div>{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Package</h2>
+    <dl class="kvlist">
+      <dt>{{ 'From' if pkg.direction == 'inbound' else 'To' }}</dt>
+      <dd>{% if pkg.party_id %}<a href="{{ url_for('main.party_detail', party_id=pkg.party_id) }}">{{ pkg.counterparty }}</a> <span class="badge">{{ pkg.party_type }}</span>{% else %}{{ pkg.counterparty }}{% endif %}</dd>
+      <dt>Contents</dt><dd class="prewrap">{{ pkg.contents }}</dd>
+      {% if pkg.reference %}<dt>Reference</dt><dd>{{ pkg.reference }}</dd>{% endif %}
+      {% if pkg.notes %}<dt>Notes</dt><dd class="prewrap">{{ pkg.notes }}</dd>{% endif %}
+      <dt>Added</dt><dd>{{ pkg.created_at }} UTC by {{ pkg.created_by }}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Delivery</h2>
+    <dl class="kvlist">
+      <dt>Status</dt><dd>{{ status_badge(pkg) }}</dd>
+      {% if pkg.status == 'delivered' %}<dt>Delivered</dt><dd class="qty-in">✓ {{ pkg.delivered_at or '' }}</dd>
+      {% else %}<dt>Estimated delivery</dt><dd>{{ pkg.eta or 'Not given by carrier yet' }}</dd>{% endif %}
+      {% if pkg.last_location %}<dt>Last seen</dt><dd>{{ pkg.last_location }}</dd>{% endif %}
+      <dt>Last checked</dt><dd>{% if pkg.last_checked_at %}{{ pkg.last_checked_at }} UTC{% elif provider.live %}Not yet{% else %}Live tracking is off{% endif %}</dd>
+      <dt>Inventory</dt>
+      <dd>
+        {% if pkg.movement_id %}
+          Logged as {{ 'a receipt' if pkg.linked_type in INBOUND else 'a send-out' }} —
+          <a href="{{ url_for('main.sample_detail', sample_id=pkg.linked_sample_id) }}">view sample</a>
+        {% elif pkg.direction == 'inbound' %}
+          <a class="btn {{ 'btn-primary' if pkg.status == 'delivered' }}" href="{{ url_for('main.receive', package_id=pkg.id, party_id=pkg.party_id, tracking_number=pkg.tracking_number, carrier=carrier_label(pkg.carrier), reference=pkg.reference, notes='Package contents: ' ~ pkg.contents) }}">Log contents as received samples</a>
+        {% else %}
+          <a class="btn" href="{{ url_for('main.movement_new', movement_type='SENT', package_id=pkg.id, party_id=pkg.party_id, tracking_number=pkg.tracking_number, carrier=carrier_label(pkg.carrier), reference=pkg.reference, notes='Package contents: ' ~ pkg.contents) }}">Record as a sample send-out</a>
+        {% endif %}
+      </dd>
+    </dl>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Tracking history</h2>
+  {% if events %}
+  <ol class="timeline">
+    {% for e in events %}
+    <li class="{{ PACKAGE_STATUSES.get(e.status, ('', 'st-pending'))[1] }}{% if loop.first %} latest{% endif %}">
+      <div class="tl-when">{{ e.occurred_at or '' }}</div>
+      <div><strong>{{ e.description }}</strong>{% if e.location %}<div class="muted">{{ e.location }}</div>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">{% if provider.live %}No scans from the carrier yet. New labels often take a few hours to show up; this page will update on its own.{% else %}Live tracking is off — use the carrier link above.{% endif %}</p>
+  {% endif %}
+</section>
+
+{% if audit %}
+<details class="card">
+  <summary>Change history ({{ audit|length }})</summary>
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Details</th></tr></thead>
+    {% for a in audit %}<tr><td class="nowrap">{{ a.ts }}</td><td>{{ a.user_name }}</td><td>{{ a.action }}</td>
+      <td class="small">{% for k, v in (a.details|fromjson).items() %}<span class="kv"><strong>{{ k }}</strong>: {% if v is mapping %}{{ v.get('from') }} → {{ v.get('to') }}{% else %}{{ v }}{% endif %}</span>{% endfor %}</td></tr>{% endfor %}
+  </table>
+</details>
+{% endif %}
+{% endblock %}
