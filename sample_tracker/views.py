@@ -17,7 +17,6 @@ from flask import (
 
 from . import services as svc
 from .db import get_db
-from .packages import link_movement
 
 bp = Blueprint("main", __name__)
 
@@ -186,7 +185,7 @@ def dashboard():
 
 @bp.route("/receive", methods=["GET", "POST"])
 def receive():
-    form = request.form if request.method == "POST" else request.args
+    form = request.form if request.method == "POST" else {"sample_id": request.args.get("sample_id", "")}
     if request.method == "POST":
         db = get_db()
         try:
@@ -213,8 +212,6 @@ def receive():
                     },
                     user(),
                 )
-            if request.form.get("package_id"):
-                link_movement(request.form["package_id"], receipt_id)
             db.commit()
             flash("Receipt recorded.", "success")
             return redirect(url_for("main.sample_detail", sample_id=data["sample_id"]))
@@ -269,9 +266,7 @@ def movement_new():
     if request.method == "POST":
         db = get_db()
         try:
-            movement_id = svc.record_movement(request.form, user())
-            if request.form.get("package_id"):
-                link_movement(request.form["package_id"], movement_id)
+            svc.record_movement(request.form, user())
             db.commit()
             flash("Movement recorded.", "success")
             return redirect(url_for("main.sample_detail", sample_id=request.form["sample_id"]))

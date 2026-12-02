@@ -4,8 +4,6 @@
 <h1>Receive samples</h1>
 <p class="muted">Log samples arriving at the office. Pick an existing sample record or create a new one. If the samples are being passed straight on to someone else, fill in the <em>Redirect</em> section too.</p>
 <form method="post" class="card form">
-  {% if form.get('package_id') %}<input type="hidden" name="package_id" value="{{ form.get('package_id') }}">
-  <p class="muted">Logging the contents of <a href="{{ url_for('packages.detail', package_id=form.get('package_id')) }}">package #{{ form.get('package_id') }}</a>.</p>{% endif %}
   <h2>What arrived</h2>
   <label>Sample
     <select name="sample_id" id="sample_id">

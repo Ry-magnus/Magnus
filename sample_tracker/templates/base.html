@@ -19,7 +19,7 @@
     <a href="{{ url_for('main.audit_log') }}">Audit trail</a>
   </nav>
   <div class="actions">
-    <a class="btn" href="{{ url_for('packages.new') }}">+ Track package</a>
+    <a class="btn" href="{{ url_for('packages.new') }}">+ Add package</a>
     <a class="btn btn-primary" href="{{ url_for('main.receive') }}">+ Receive</a>
     <a class="btn" href="{{ url_for('main.movement_new', movement_type='SENT') }}">Send out</a>
     {% if operator %}<a class="operator" href="{{ url_for('main.operator') }}" title="Change user">{{ operator }}</a>{% endif %}

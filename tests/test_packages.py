@@ -44,7 +44,7 @@ def one(app, sql, *params):
 
 
 def add_package(client, **overrides):
-    data = {"direction": "inbound", "tracking_number": "1Z 999 AA1 01 2345 6784", "carrier": "auto",
+    data = {"direction": "inbound", "tracking_number": "1Z 999 AA1 01 2345 6784",
             "counterparty": "Acme", "contents": "3x fabric swatches", **overrides}
     return client.post("/packages/new", data=data, follow_redirects=True)
 
@@ -79,7 +79,7 @@ def test_detect_carrier(tn, carrier):
 def test_add_package_tracks_immediately(client, app, provider):
     provider.result = IN_TRANSIT
     resp = add_package(client)
-    assert b"Package added" in resp.data and b"Departed facility" in resp.data
+    assert b"Package added" in resp.data and b"Departed facility" in resp.data and b"Expected 2026-12-05" in resp.data
     pkg = one(app, "SELECT * FROM packages")
     assert pkg["tracking_number"] == "1Z999AA10123456784" and pkg["carrier"] == "ups"
     assert pkg["status"] == "in_transit" and pkg["last_location"] == "Louisville, US"
@@ -90,7 +90,7 @@ def test_add_package_tracks_immediately(client, app, provider):
 
 def test_contents_and_origin_required(client, app):
     resp = add_package(client, contents="")
-    assert b"Describe what is in the package" in resp.data
+    assert b"Enter what is in the package" in resp.data
     resp = add_package(client, counterparty="")
     assert b"coming from" in resp.data
     resp = add_package(client, direction="outbound", counterparty="")
@@ -101,7 +101,7 @@ def test_contents_and_origin_required(client, app):
 def test_duplicate_active_tracking_number_rejected(client, app):
     add_package(client)
     resp = add_package(client, tracking_number="1z999aa10123456784")
-    assert b"already being tracked" in resp.data
+    assert b"already in the list" in resp.data
     # Same number in the other direction is fine (e.g. a return label).
     add_package(client, direction="outbound", counterparty="Globex")
     assert one(app, "SELECT COUNT(*) AS n FROM packages")["n"] == 2
@@ -152,7 +152,7 @@ def test_refresh_due_skips_recent_delivered_and_archived(client, app, provider):
     add_package(client, tracking_number="1Z999AA10000000001")
     add_package(client, tracking_number="1Z999AA10000000002")
     add_package(client, tracking_number="1Z999AA10000000003")
-    client.post("/packages/3/archive")
+    client.post("/packages/3/remove")
     with app.app_context():
         db = get_db()
         db.execute("UPDATE packages SET status = 'delivered' WHERE id = 2")
@@ -170,31 +170,35 @@ def test_edit_new_tracking_number_resets_history(client, app, provider):
     add_package(client)
     provider.result = tracking.TrackResult(status="pending")
     client.post("/packages/1/edit", data={"direction": "inbound", "tracking_number": "123456789012",
-                                          "carrier": "auto", "counterparty": "Acme", "contents": "swatches"})
+                                          "counterparty": "Acme", "contents": "swatches"})
     pkg = one(app, "SELECT * FROM packages")
     assert pkg["tracking_number"] == "123456789012" and pkg["carrier"] == "fedex" and pkg["status"] == "pending"
     assert one(app, "SELECT COUNT(*) AS n FROM package_events")["n"] == 0
 
 
-def test_log_delivered_package_as_receipt(client, app):
+def test_inbound_and_outbound_tabs(client):
+    add_package(client, contents="Inbound swatches")
+    add_package(client, direction="outbound", tracking_number="1234567890", counterparty="Globex",
+                contents="Outbound PCBs")
+    inbound = client.get("/packages/").data
+    assert b"Inbound swatches" in inbound and b"Outbound PCBs" not in inbound
+    outbound = client.get("/packages/?direction=outbound").data
+    assert b"Outbound PCBs" in outbound and b"Inbound swatches" not in outbound
+
+
+def test_remove_takes_package_off_list(client, app):
     add_package(client)
-    detail = client.get("/packages/1").data
-    assert b"Log contents as received samples" in detail
-    client.post("/parties/new", data={"name": "Acme", "party_type": "vendor"})
-    resp = client.get("/receive?package_id=1&tracking_number=1Z999AA10123456784&party_id=1")
-    assert b'name="package_id" value="1"' in resp.data and b'value="1Z999AA10123456784"' in resp.data
-    client.post("/receive", data={"sample_id": "new", "new_name": "Swatch", "quantity": 3, "party_id": 1,
-                                  "movement_date": "2026-12-02", "package_id": 1})
-    assert one(app, "SELECT movement_id FROM packages")["movement_id"] == 1
-    assert b"Logged as a receipt" in client.get("/packages/1").data
+    client.post("/packages/1/remove")
+    assert b"3x fabric swatches" not in client.get("/packages/").data
+    assert one(app, "SELECT archived FROM packages")["archived"] == 1
 
 
 def test_package_pages_render(client):
     add_package(client)
     add_package(client, direction="outbound", tracking_number="1234567890", counterparty="Globex")
-    for url in ["/packages/", "/packages/?direction=inbound", "/packages/?view=all", "/packages/?view=problems",
-                "/packages/?view=delivered", "/packages/?view=archived&q=acme", "/packages/new",
-                "/packages/new?direction=outbound", "/packages/1", "/packages/2", "/packages/1/edit", "/"]:
+    for url in ["/packages/", "/packages/?direction=outbound", "/packages/?show=delivered",
+                "/packages/?direction=outbound&show=delivered", "/packages/new", "/packages/new?direction=outbound",
+                "/packages/1", "/packages/2", "/packages/1/edit", "/"]:
         assert client.get(url).status_code == 200, url
 
 

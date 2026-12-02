@@ -28,13 +28,17 @@ The data lives in one SQLite file, `instance/samples.db` by default; you can cha
 
 ## Package tracker
 
-The **Packages** page tracks inbound packages (coming to us) and outbound packages (we are sending).
+The **Packages** page has two tabs: **Inbound** (coming to us) and **Outbound** (we are sending). Each package shows:
 
-- Click **+ Track package**, choose inbound or outbound, and enter the **tracking number**, **who it is from / going to** (any name, or pick a saved vendor/customer) and **what is in it**. Reference and notes are optional.
-- The carrier (UPS, FedEx, USPS, DHL, Amazon, international post) is detected from the number, and every tracking number links to the carrier's own tracking page.
-- With live tracking on, the app fetches the carrier status right away, then checks every active package in the background (every 30 minutes by default) until it is delivered. Each package shows its status, estimated delivery, last location and full scan history. Open pages reload themselves when an update arrives. **Check now** / **Check all now** fetch on demand.
-- Filters: inbound/outbound, on the way, delivered, need attention (exceptions, failed delivery attempts, tracking errors), archived, and text search.
-- When an inbound package arrives, **Log contents as received samples** opens the Receive form already filled in (sender, tracking number, carrier, reference), and links the receipt to the package. Outbound packages can be recorded as a sample send-out the same way.
+| Column | |
+|---|---|
+| Tracking # | The carrier is recognised from the number. Click the number to see every tracking update. |
+| From / To | Who sent it, or who it is going to. |
+| Contents | What is in the package. |
+| Status | Live carrier status, the latest scan and when it happened. |
+| Delivery date | Expected delivery date, or the date it was delivered. |
+
+Click **+ Add package**, choose inbound or outbound, and enter the tracking number, who it is from (or to), and the contents. Status and delivery date update automatically, and open pages refresh themselves. Delivered packages move to **Show delivered**.
 
 ### Turning on live tracking
 

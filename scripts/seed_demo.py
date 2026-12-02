@@ -40,17 +40,17 @@ with app.app_context():
 
     # Packages (live status needs TRACKING_PROVIDER=demo or a SHIP24_API_KEY).
     db = get_db()
-    for direction, tn, carrier, who, party, contents, ref in [
-        ("inbound", "1Z999AA10123456784", "ups", "Acme Textiles", acme, "Autumn swatch book + 6 loose swatches", "PO-1311"),
-        ("inbound", "771234567890", "fedex", "Zenith Components", zen, "2x controller PCB rev D", "RFQ-81"),
-        ("inbound", "JD014600006281EXC", "dhl", "Northwind Plastics", None, "Unknown - resin pellet samples?", None),
-        ("outbound", "9400111899223344556677", "usps", "Globex Retail", globex, "Approved fabric set for sign-off", "SO-552"),
-        ("outbound", "1234567890", "dhl", "Initech", initech, "Returned PCB eval units (2)", None),
+    for direction, tn, carrier, who, party, contents in [
+        ("inbound", "1Z999AA10123456784", "ups", "Acme Textiles", acme, "Autumn swatch book + 6 loose swatches"),
+        ("inbound", "771234567890", "fedex", "Zenith Components", zen, "2x controller PCB rev D"),
+        ("inbound", "JD014600006281EXC", "dhl", "Northwind Plastics", None, "Resin pellet samples"),
+        ("outbound", "9400111899223344556677", "usps", "Globex Retail", globex, "Approved fabric set for sign-off"),
+        ("outbound", "1234567890", "dhl", "Initech", initech, "Returned PCB eval units (2)"),
     ]:
         db.execute(
-            "INSERT INTO packages (direction, tracking_number, carrier, counterparty, party_id, contents, reference,"
-            " created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (direction, tn, carrier, who, party, contents, ref, u),
+            "INSERT INTO packages (direction, tracking_number, carrier, counterparty, party_id, contents, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (direction, tn, carrier, who, party, contents, u),
         )
     get_db().commit()
     print("Demo data loaded.")

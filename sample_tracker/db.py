@@ -77,8 +77,6 @@ CREATE TABLE IF NOT EXISTS packages (
     counterparty    TEXT,                      -- who it is from (inbound) or going to (outbound)
     party_id        INTEGER REFERENCES parties(id),
     contents        TEXT NOT NULL,
-    reference       TEXT,
-    notes           TEXT,
     status          TEXT NOT NULL DEFAULT 'pending',
     status_detail   TEXT,                      -- latest carrier event text
     last_location   TEXT,
@@ -88,7 +86,6 @@ CREATE TABLE IF NOT EXISTS packages (
     last_checked_at TEXT,
     tracking_error  TEXT,
     archived        INTEGER NOT NULL DEFAULT 0,
-    movement_id     INTEGER REFERENCES movements(id),  -- receipt / send-out logged for this package
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     created_by      TEXT,
     updated_at      TEXT NOT NULL DEFAULT (datetime('now'))

@@ -3,49 +3,23 @@
 {% block title %}Packages{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Package tracker</h1>
-    <p class="muted">Inbound and outbound packages. {% if provider.live %}Carrier updates are checked automatically and this page refreshes itself when anything changes.{% endif %}</p>
-  </div>
-  <div>
-    {% if provider.live %}<form method="post" action="{{ url_for('packages.refresh_all') }}"><button class="btn" type="submit">↻ Check all now</button></form>{% endif %}
-    <a class="btn" href="{{ url_for('packages.new', direction='outbound') }}">+ Outbound</a>
-    <a class="btn btn-primary" href="{{ url_for('packages.new', direction='inbound') }}">+ Inbound</a>
-  </div>
+  <h1>Packages</h1>
+  <a class="btn btn-primary" href="{{ url_for('packages.new', direction=direction) }}">+ Add package</a>
 </div>
 
 {% if not provider.live %}
-<div class="flash flash-error">Live tracking is off. Packages can still be logged, and each tracking number links to the carrier's own page.
-  To get automatic updates, set <code>SHIP24_API_KEY</code> (from ship24.com) and restart, or set <code>TRACKING_PROVIDER=demo</code> to try it with simulated updates.</div>
+<div class="flash flash-error">Live tracking is off, so status and delivery dates won't update by themselves. Set <code>SHIP24_API_KEY</code> to turn it on (see README).</div>
 {% elif provider.name == 'demo' %}
-<div class="flash">Demo mode: tracking updates are <strong>simulated</strong>. Set <code>SHIP24_API_KEY</code> for real carrier data.</div>
+<div class="flash">Demo mode: tracking updates are <strong>simulated</strong>.</div>
 {% endif %}
 
-<div class="stats">
-  <a class="stat" href="{{ url_for('packages.index', direction='inbound') }}"><div class="stat-label">Inbound on the way</div><div class="stat-value qty-in">{{ counts.inbound or 0 }}</div></a>
-  <a class="stat" href="{{ url_for('packages.index', direction='outbound') }}"><div class="stat-label">Outbound on the way</div><div class="stat-value qty-out">{{ counts.outbound or 0 }}</div></a>
-  <a class="stat" href="{{ url_for('packages.index') }}"><div class="stat-label">Out for delivery</div><div class="stat-value">{{ counts.ofd or 0 }}</div></a>
-  <a class="stat" href="{{ url_for('packages.index', view='problems') }}"><div class="stat-label">Need attention</div><div class="stat-value {% if counts.problems %}text-danger{% endif %}">{{ counts.problems or 0 }}</div></a>
-  <a class="stat" href="{{ url_for('packages.index', view='delivered') }}"><div class="stat-label">Delivered (7 days)</div><div class="stat-value">{{ counts.delivered_week or 0 }}</div></a>
-</div>
-
 <nav class="tabs">
-  {% for key, label in [('', 'All'), ('inbound', '↓ Inbound'), ('outbound', '↑ Outbound')] %}
-  <a class="{{ 'active' if direction == key }}" href="{{ url_for('packages.index', direction=key or None, view=view, q=q or None) }}">{{ label }}</a>
-  {% endfor %}
+  <a class="{{ 'active' if direction == 'inbound' }}" href="{{ url_for('packages.index', direction='inbound') }}">↓ Inbound <span class="count">{{ counts.inbound }}</span></a>
+  <a class="{{ 'active' if direction == 'outbound' }}" href="{{ url_for('packages.index', direction='outbound') }}">↑ Outbound <span class="count">{{ counts.outbound }}</span></a>
+  <a class="tabs-right" href="{{ url_for('packages.index', direction=direction, show=None if show_delivered else 'delivered') }}">{{ '← On the way' if show_delivered else 'Show delivered' }}</a>
 </nav>
-<form class="filters card" method="get">
-  <input type="hidden" name="direction" value="{{ direction }}">
-  <input name="q" value="{{ q }}" placeholder="Search tracking #, sender/recipient, contents, reference">
-  <select name="view">
-    {% for key, label in [('active', 'On the way'), ('delivered', 'Delivered'), ('problems', 'Need attention'), ('all', 'All (not archived + archived)'), ('archived', 'Archived')] %}
-    <option value="{{ key }}" {% if view == key %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <button class="btn" type="submit">Filter</button>
-</form>
 
 <section class="card scroll" data-live-refresh="{{ url_for('packages.status_json') }}">
-  {{ package_rows(rows, show_direction=not direction) }}
+  {{ package_rows(rows, direction) }}
 </section>
 {% endblock %}

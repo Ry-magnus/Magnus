@@ -109,7 +109,9 @@ a.stat { color: inherit; } a.stat:hover { text-decoration: none; border-color: v
 .st-problem { background: var(--problem-bg); color: var(--danger); border-color: transparent; }
 .st-delivered { background: var(--in-bg); color: var(--in); }
 
-.tabs { display: flex; gap: .25rem; margin-bottom: .5rem; }
+.tabs { display: flex; gap: .25rem; margin-bottom: .5rem; align-items: center; }
+.tabs .tabs-right { margin-left: auto; color: var(--primary); }
+.tabs .count { display: inline-block; min-width: 1.4em; padding: 0 .35rem; border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px; text-align: center; }
 .tabs a { padding: .35rem .8rem; border-radius: 7px; color: var(--text); }
 .tabs a.active { background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
 
