@@ -144,3 +144,15 @@ def test_duplicate_party_rejected(client):
     add_party(client, "Acme")
     resp = client.post("/parties/new", data={"name": "acme", "party_type": "vendor"}, follow_redirects=True)
     assert b"already exists" in resp.data
+
+
+def test_team_password(tmp_path):
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "pw.db"), "SECRET_KEY": "test", "APP_PASSWORD": "s3cret"})
+    c = app.test_client()
+    assert c.get("/healthz").data == b"ok"
+    assert b"Team password" in c.get("/operator").data
+    resp = c.post("/operator", data={"name": "Eve", "password": "wrong"})
+    assert resp.status_code == 401
+    assert c.get("/samples").status_code == 302
+    c.post("/operator", data={"name": "Ann", "password": "s3cret"})
+    assert c.get("/samples").status_code == 200

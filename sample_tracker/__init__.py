@@ -1,7 +1,9 @@
 import os
+from datetime import timedelta
 
 import click
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db
 
@@ -16,7 +18,17 @@ def create_app(test_config=None):
         SHIP24_API_KEY=os.environ.get("SHIP24_API_KEY", ""),
         TRACKING_REFRESH_MINUTES=int(os.environ.get("TRACKING_REFRESH_MINUTES", 30)),
         TRACKING_BACKGROUND=os.environ.get("TRACKING_BACKGROUND", "1") != "0",
+        # Shared password everyone types once per browser; strongly recommended when the app is on the internet.
+        APP_PASSWORD=os.environ.get("APP_PASSWORD", ""),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+        SESSION_COOKIE_SAMESITE="Lax",
     )
+    if not test_config and app.config["SECRET_KEY"] == "change-me-in-production" and os.environ.get("RENDER"):
+        raise RuntimeError("Set SECRET_KEY before running on a server.")
+    if os.environ.get("BEHIND_PROXY") == "1":
+        # Hosted behind an HTTPS proxy (e.g. Render): trust its X-Forwarded-* headers.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     if test_config:
         app.config.update(test_config)
     os.makedirs(app.instance_path, exist_ok=True)

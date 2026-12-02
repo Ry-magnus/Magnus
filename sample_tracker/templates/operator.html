@@ -5,7 +5,8 @@
   <h1>Who is recording?</h1>
   <p class="muted">Your name is stamped on every entry and in the audit trail.</p>
   <form method="post">
-    <label>Your name <input name="name" value="{{ operator or '' }}" required autofocus></label>
+    {% if need_password %}<label>Team password <input type="password" name="password" required autocomplete="current-password"></label>{% endif %}
+    <label>Your name <input name="name" value="{{ operator or '' }}" required {% if not need_password %}autofocus{% endif %}></label>
     <button class="btn btn-primary" type="submit">Continue</button>
   </form>
 </div>
